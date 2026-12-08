@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+
+# netlab / containerlab generated artifacts
+netlab.snapshot.*
+netlab.lock
+netlab.lock.*
+clab.yml
+clab.yaml
+clab-*/
+Vagrantfile
+vagrantfile
+ansible.cfg
+ansible.log
+hosts.yml
+inventory/
+node_files/
+*.retry
+
+# netlab also writes Ansible group_vars/host_vars into lab dirs.
+# Remove these two lines if you keep hand-written Ansible vars in-repo.
+group_vars/
+host_vars/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

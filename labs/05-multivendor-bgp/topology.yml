@@ -1,0 +1,24 @@
+---
+# Multi-vendor eBGP triangle. Each router is in its own AS, so every link is
+# eBGP: Cisco (65001) <-> Arista (65002) <-> Juniper (65003) <-> Cisco.
+defaults.sources.extra: [ ../../defaults.yml ]
+
+provider: clab
+
+module: [ bgp ]
+
+nodes:
+  cisco:
+    device: iol
+    bgp.as: 65001
+  arista:
+    device: eos
+    bgp.as: 65002
+  juniper:
+    device: crpd
+    bgp.as: 65003
+
+links:
+  - cisco-arista
+  - arista-juniper
+  - juniper-cisco

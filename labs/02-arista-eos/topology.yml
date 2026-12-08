@@ -1,0 +1,22 @@
+---
+# Three Arista EOS (cEOS) routers in a triangle running OSPF.
+#
+# Requires the Arista cEOS container image -- see ../../images/README.md.
+defaults.sources.extra: [ ../../defaults.yml ]
+
+provider: clab
+
+module: [ ospf ]
+
+nodes:
+  r1:
+    device: eos
+  r2:
+    device: eos
+  r3:
+    device: eos
+
+links:
+  - r1-r2
+  - r2-r3
+  - r3-r1

@@ -1,0 +1,23 @@
+---
+# Multi-vendor OSPF triangle: Cisco IOS, Arista EOS, Juniper cRPD.
+#
+# netlab allocates loopbacks and link subnets, writes interface + OSPF
+# configuration per vendor, and advertises the loopbacks.
+defaults.sources.extra: [ ../../defaults.yml ]
+
+provider: clab
+
+module: [ ospf ]
+
+nodes:
+  cisco:
+    device: iol
+  arista:
+    device: eos
+  juniper:
+    device: crpd
+
+links:
+  - cisco-arista
+  - arista-juniper
+  - juniper-cisco

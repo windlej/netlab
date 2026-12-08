@@ -1,0 +1,67 @@
+---
+# Project-wide netlab defaults.
+#
+# Every lab loads this file with:
+#   defaults.sources.extra: [ ../../defaults.yml ]
+#
+# In a defaults file, keys are written WITHOUT the leading "defaults.".
+# Anything here overrides netlab's built-in topology-defaults.yml.
+
+provider: clab
+
+# Default device for topologies that do not name one.
+# Note: lab 00-smoke-frr overrides this with defaults.device: frr.
+device: iol
+
+# --- Container images -------------------------------------------------------
+# These must match the tags you imported, as shown by `docker images`.
+# netlab's expected names for your installed version:
+#   netlab show images -d iol
+#   netlab show images -d eos
+#   netlab show images -d crpd
+#
+# The tags below are netlab's defaults at the time this repo was written.
+# If your build produces a different version, either change the value here or
+# retag the image, e.g.:
+#   docker tag vrnetlab/cisco_iol:17.18.02 vrnetlab/cisco_iol:17.16.01a
+devices:
+  iol:
+    clab:
+      image: vrnetlab/cisco_iol:17.16.01a
+  ioll2:
+    clab:
+      image: vrnetlab/cisco_iol:L2-17.16.01a
+  eos:
+    clab:
+      image: ceos:4.34.2F
+  crpd:
+    clab:
+      image: crpd:26.2R1.7
+
+  # Fallback for Cisco IOS without CML access: IOSv VM inside a container.
+  # Requires nested virtualization and a vrnetlab-built image.
+  # iosv:
+  #   clab:
+  #     image: vrnetlab/cisco_vios:15.9.3
+
+  # Fallback for Junos when you need a full VM instead of cRPD.
+  # Requires nested virtualization and a vrnetlab-built image.
+  # vjunos-router:
+  #   clab:
+  #     image: vrnetlab/juniper_vjunos-router:26.2R1.7
+
+# --- Addressing -------------------------------------------------------------
+# Keep netlab's loopback pool away from 10.0.0.0/24, which vrnetlab uses
+# internally for its management interface. This makes VM-in-container
+# fallbacks (IOSv, vJunos) work without surprises.
+addressing:
+  loopback:
+    ipv4: 10.255.0.0/24
+  router_id:
+    ipv4: 10.255.0.0/24
+
+# If 192.168.121.0/24 clashes with a network you already use, uncomment and
+# pick a free /24:
+# addressing:
+#   mgmt:
+#     ipv4: 192.168.200.0/24

@@ -1,0 +1,16 @@
+---
+# Toolchain smoke test: two FRR routers in one OSPF area.
+# FRR uses a public container image, so this needs no vendor downloads.
+defaults.sources.extra: [ ../../defaults.yml ]
+
+provider: clab
+defaults.device: frr
+
+module: [ ospf ]
+
+nodes:
+  r1:
+  r2:
+
+links:
+  - r1-r2

@@ -1,0 +1,20 @@
+---
+# Two Cisco IOS (IOL) routers running OSPF.
+#
+# Requires the Cisco IOL container image -- see ../../images/README.md.
+# If you only have IOSv, change device: iol to device: iosv (needs a
+# vrnetlab IOSv image and nested virtualization).
+defaults.sources.extra: [ ../../defaults.yml ]
+
+provider: clab
+
+module: [ ospf ]
+
+nodes:
+  r1:
+    device: iol
+  r2:
+    device: iol
+
+links:
+  - r1-r2

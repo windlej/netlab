@@ -1,0 +1,20 @@
+---
+# Two Juniper cRPD routers running OSPF.
+#
+# Requires the Juniper cRPD container image -- see ../../images/README.md.
+# For a full Junos VM with a data plane, use device: vjunos-router instead
+# (needs a vrnetlab image and nested virtualization).
+defaults.sources.extra: [ ../../defaults.yml ]
+
+provider: clab
+
+module: [ ospf ]
+
+nodes:
+  r1:
+    device: crpd
+  r2:
+    device: crpd
+
+links:
+  - r1-r2
