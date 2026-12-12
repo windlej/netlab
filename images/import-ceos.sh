@@ -5,8 +5,8 @@
 #   ./import-ceos.sh cEOS64-lab-4.34.2F.tar.xz ceos:4.34.2F
 #
 # Download cEOS from https://www.arista.com/en/support/software-download
-# (free account required). Chrome on macOS sometimes saves the file as .tar;
-# if so, rename it to .tar.xz first.
+# (free account required). Chrome on macOS sometimes saves the .tar.xz as
+# .tar; this script checks the file contents, so either name works.
 #
 set -euo pipefail
 
@@ -27,10 +27,16 @@ if ! docker info >/dev/null 2>&1; then
   docker_cmd=(sudo docker)
 fi
 
-if [[ "$src" == *.xz ]]; then
-  echo "Decompressing $src"
-  unxz -k "$src"
-  src="${src%.xz}"
+# xz magic bytes: FD 37 7A 58 5A 00
+magic="$(head -c 6 "$src" | od -An -tx1 | tr -d ' \n')"
+tmp=""
+trap 'if [[ -n "$tmp" ]]; then rm -f "$tmp"; fi' EXIT
+
+if [[ "$magic" == "fd377a585a00" ]]; then
+  tmp="$(mktemp "${TMPDIR:-/tmp}/ceos.XXXXXX")"
+  echo "Decompressing $src (xz) -> $tmp"
+  xz -dc "$src" > "$tmp"
+  src="$tmp"
 fi
 
 echo "Importing $src as $tag"

@@ -128,6 +128,7 @@ setup/
   check-host.sh              verify virtualization, Docker, groups, modules
 images/
   README.md                  obtain/import Cisco, Arista, Juniper, Fortinet images
+  build-iol.sh               build Cisco IOL/IOL-L2 vrnetlab images from the CML refplat ISO
   import-ceos.sh             helper for Arista cEOS tar archives
   import-crpd.sh             helper for Juniper cRPD tgz images
   build-fortigate.sh         build the FortiGate vrnetlab image from a qcow2

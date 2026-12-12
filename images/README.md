@@ -13,6 +13,31 @@ Check the current mismatch any time with:
 `netlab show images -d <device>` is the source of truth for the netlab version
 you installed.
 
+## What's in this folder
+
+The vendor files are gitignored, so git won't copy them to the Ubuntu VM.
+Copy them with `rsync` or `scp`, then build or import them there.
+
+| File | Device | Build / import | Docker tag |
+| --- | --- | --- | --- |
+| `refplat-20261113-free-iso/refplat-20261113-free.iso` | `iol`, `ioll2` | `./images/build-iol.sh <iso>` | `vrnetlab/cisco_iol:26.02.01`, `vrnetlab/cisco_iol:L2-26.02.01` |
+| `cEOS-lab-4.37.0F.tar.xz` | `eos` | `./images/import-ceos.sh cEOS-lab-4.37.0F.tar.xz ceos:4.37.0F` | `ceos:4.37.0F` |
+| `junos-routing-crpd-docker-amd64-23.4R2-S6.9.tgz` | `crpd` | `./images/import-crpd.sh <tgz>` | `crpd:23.4R2-S6.9` |
+| `fortios.qcow2` (FortiGate-VM64-KVM 7.6.8 build 3744, from EVE-NG) | `fortios` | `./images/build-fortigate.sh fortios.qcow2 7.6.8` | `vrnetlab/vr-fortios:7.6.8` |
+| `vyos-1.3.4-amd64.iso` | — | Not usable as is. netlab runs VyOS from a container image, and its templates need VyOS 1.4+. | — |
+
+`defaults.yml` already points at these tags.
+
+The refplat ISO's signature was checked with `openssl dgst -sha512 -verify`
+against the bundled `CML-IMG-REL-CCO_RELEASE.pem`. For a full chain check, run
+the bundled `cisco_x509_verify_release.py3` as its `.README` describes.
+
+You don't need to copy the whole 3 GB ISO to the VM. The two IOL archives
+inside it total about 185 MB:
+`virl-base-images/iol-xe-26-02-01/iol-xe-26.02.01.tar.gz` and
+`virl-base-images/ioll2-xe-26-02-01/ioll2-xe-26.02.01.tar.gz`. On macOS, mount
+the ISO with `hdiutil attach -readonly <iso>`.
+
 ---
 
 ## Cisco IOS — IOL (recommended)
@@ -23,27 +48,36 @@ you installed.
 **Where it comes from:** the Cisco Modeling Labs (CML) **refplat ISO**. This is
 the catch — you need CML access. If you do not have it, use IOSv below.
 
-1. Mount the CML refplat ISO and locate the IOL files:
+1. Locate the IOL files in the CML refplat ISO, under `virl-base-images/`:
    - CML 2.10+: `iol-xe-<version>.tar.gz` and `ioll2-xe-<version>.tar.gz`
+     (OCI image archives; vrnetlab extracts the IOL binary from them). Skip
+     `iol-xe-serial-4eth-*`, which holds a copy of the same archive.
    - CML 2.9 and older: a loose binary such as
      `x86_64_crb_linux-adventerprisek9-ms`
 
-2. Build the container with
-   [srl-labs/vrnetlab](https://github.com/srl-labs/vrnetlab):
+2. Build the containers with the helper, which wraps
+   [srl-labs/vrnetlab](https://github.com/srl-labs/vrnetlab) `cisco/iol`:
+
+   ```bash
+   # straight from the ISO (mounts it with sudo)
+   ./images/build-iol.sh images/refplat-20261113-free-iso/refplat-20261113-free.iso
+
+   # or from the two archives
+   ./images/build-iol.sh iol-xe-26.02.01.tar.gz ioll2-xe-26.02.01.tar.gz
+   ```
+
+   Manual equivalent (CML 2.10+, keep the archive names):
 
    ```bash
    git clone https://github.com/srl-labs/vrnetlab.git
    cd vrnetlab/cisco/iol
-
-   # CML 2.10+: keep the archive name
-   cp /path/to/iol-xe-17.18.02.tar.gz .
-   cp /path/to/ioll2-xe-17.18.02.tar.gz .
-
+   cp /path/to/iol-xe-26.02.01.tar.gz /path/to/ioll2-xe-26.02.01.tar.gz .
    make docker-image          # use `sudo make docker-image` if Docker needs root
    docker images | grep cisco_iol
    ```
 
-   Older refplat (loose binary) — rename the files as the build expects:
+   Older refplat (loose binary): rename the files the way the build expects.
+   `build-iol.sh` doesn't handle this case.
 
    ```bash
    cp /path/to/binary cisco_iol-17.12.01.bin
@@ -51,24 +85,17 @@ the catch — you need CML access. If you do not have it, use IOSv below.
    make docker-image
    ```
 
-3. The build produces tags like `vrnetlab/cisco_iol:17.18.02` and
-   `vrnetlab/cisco_iol:L2-17.18.02`. Point `defaults.yml` at your versions:
-
-   ```yaml
-   devices:
-     iol:
-       clab:
-         image: vrnetlab/cisco_iol:17.18.02
-     ioll2:
-       clab:
-         image: vrnetlab/cisco_iol:L2-17.18.02
-   ```
-
-   Or retag to netlab's default:
+3. vrnetlab takes the tag from the archive name: `iol-xe-26.02.01.tar.gz` →
+   `vrnetlab/cisco_iol:26.02.01`, and `ioll2-xe-26.02.01.tar.gz` →
+   `vrnetlab/cisco_iol:L2-26.02.01`. `defaults.yml` is already set to these.
+   For another version, change the tags there or retag:
 
    ```bash
-   docker tag vrnetlab/cisco_iol:17.18.02 vrnetlab/cisco_iol:17.16.01a
+   docker tag vrnetlab/cisco_iol:<built> vrnetlab/cisco_iol:26.02.01
    ```
+
+   IOS XE 26.x is newer than netlab's default IOL tag (17.16.01a). Run
+   `labs/01-cisco-iol` to check it before you build larger labs on it.
 
 **Caveats:** IOL is fixed at 1500-byte MTU (no jumbo frames). Use `ioll2` for
 VLAN/STP labs.
@@ -80,7 +107,9 @@ VLAN/STP labs.
 Use this if you cannot get the CML refplat ISO. IOSv is a real VM inside a
 container, so it needs nested virtualization and more RAM.
 
-1. Download the IOSv qcow2/vmdk from Cisco CCO.
+1. Download the IOSv qcow2/vmdk from Cisco CCO. The CML refplat ISO in this
+   folder also has one: `virl-base-images/iosv-159-3-m14/` (and IOSvL2 in
+   `iosvl2-2020/`).
 2. Build it with `vrnetlab/cisco/vios`, following the containerlab vrnetlab
    instructions for your image version.
 3. Set the image tag in `defaults.yml`:
@@ -106,7 +135,9 @@ which netlab uses to reach it. IOSv is support level *minimal* in netlab.
 1. Register for a free account at <https://www.arista.com/en/login>.
 2. Download `cEOS64-lab-<version>.tar.xz` from the
    [software download page](https://www.arista.com/en/support/software-download).
-   (Chrome on macOS may save it as `.tar`; rename it to `.tar.xz`.)
+   Chrome on macOS may save it as `.tar` even though it's still xz-compressed.
+   The helper checks the file contents, so either name works. `cEOS-lab-*`
+   (32-bit userspace) and `cEOS64-lab-*` both run on x86_64 hosts.
 3. Import it with the helper:
 
    ```bash
@@ -214,7 +245,7 @@ A Junos firewall to compare with the FortiGate. It's a VM inside a container
 container. Unlike IOL/cEOS/cRPD, it **needs nested virtualization** (`/dev/kvm`).
 About 1 vCPU and 2 GB RAM per node.
 
-netlab device: `fortios`. Expected image: `vrnetlab/vr-fortios:7.4.8`.
+netlab device: `fortios`. Expected image: `vrnetlab/vr-fortios:7.6.8`.
 netlab support level: *minimal* (netlab doesn't test FortiOS in CI because of
 the licensing).
 
@@ -233,25 +264,29 @@ vrnetlab has been tested with FortiOS 6.4.16, 7.0.19, 7.4.12, 7.6.6 and 8.0.0.
 ### 2. Build the container
 
 ```bash
-./images/build-fortigate.sh /path/to/fortios.qcow2 7.4.8
+./images/build-fortigate.sh /path/to/fortios.qcow2 7.6.8
 ```
 
 The script clones `srl-labs/vrnetlab` to `~/vrnetlab` if it's missing. It
-copies the image in as `fortinet/fortigate/fortios-v7.4.8.qcow2`, builds it, and
-tags it `vrnetlab/vr-fortios:7.4.8`.
+copies the image in as `fortinet/fortigate/fortios-v7.6.8.qcow2`, builds it, and
+tags it `vrnetlab/vr-fortios:7.6.8`.
 
 Manual equivalent:
 
 ```bash
 cd ~/vrnetlab/fortinet/fortigate
-cp /path/to/fortios.qcow2 fortios-v7.4.8.qcow2
+cp /path/to/fortios.qcow2 fortios-v7.6.8.qcow2
 make docker-build-fortigate REGISTRY=vrnetlab/
 ```
 
-Without `REGISTRY=vrnetlab/` the build tags `vr-fortios:7.4.8`, which doesn't
-match netlab's default. Retag it or change `defaults.yml`.
+Current vrnetlab already defaults `REGISTRY` to `vrnetlab/`, and passing it
+explicitly guards against an exported `DOCKER_REGISTRY`. If a build ends up as
+`vr-fortios:7.6.8`, retag it or change `defaults.yml`.
 
-If your version isn't 7.4.8, set `devices.fortios.clab.image` in `defaults.yml`.
+7.6.8 is newer than the 7.6.6 that vrnetlab lists as tested. It's a patch
+release on the same branch, but this combination hasn't been confirmed yet.
+
+If your version isn't 7.6.8, set `devices.fortios.clab.image` in `defaults.yml`.
 
 ### 3. Install Ansible + the FortiOS collection
 
@@ -308,9 +343,9 @@ ssh root@<eve-ng> 'ls /opt/unetlab/addons/qemu/ /opt/unetlab/addons/iol/bin/'
 Copy an image to the netlab VM, e.g. FortiGate:
 
 ```bash
-scp root@<eve-ng>:/opt/unetlab/addons/qemu/fortinet-FGT-v7.4.8/virtioa.qcow2 \
-    ~/images/fortios-v7.4.8.qcow2
-./images/build-fortigate.sh ~/images/fortios-v7.4.8.qcow2 7.4.8
+scp root@<eve-ng>:/opt/unetlab/addons/qemu/fortinet-FGT-v7.6.8/virtioa.qcow2 \
+    ~/images/fortios-v7.6.8.qcow2
+./images/build-fortigate.sh ~/images/fortios-v7.6.8.qcow2 7.6.8
 ```
 
 | EVE-NG folder | Use for | Notes |

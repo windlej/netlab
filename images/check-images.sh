@@ -38,7 +38,7 @@ cat <<'EOF'
 If netlab's expected tag differs from what you imported, either:
   - edit the image tag in defaults.yml, or
   - retag the image to match netlab, e.g.
-      docker tag vrnetlab/cisco_iol:17.18.02 vrnetlab/cisco_iol:17.16.01a
-      docker tag ceos:4.31.2F ceos:4.34.2F
-      docker tag vr-fortios:7.4.8 vrnetlab/vr-fortios:7.4.8
+      docker tag vrnetlab/cisco_iol:26.02.02 vrnetlab/cisco_iol:26.02.01
+      docker tag ceos:4.37.1F ceos:4.37.0F
+      docker tag vr-fortios:7.6.8 vrnetlab/vr-fortios:7.6.8
 EOF

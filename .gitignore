@@ -37,3 +37,6 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# CML refplat download folder (signature, cert, verify script)
+images/refplat-*/

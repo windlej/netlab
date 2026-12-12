@@ -21,30 +21,31 @@ device: iol
 #   netlab show images -d crpd
 #   netlab show images -d fortios
 #
-# The tags below are netlab's defaults at the time this repo was written.
+# The tags below match the images in images/ (CML refplat 20261113, cEOS
+# 4.37.0F, cRPD 23.4R2-S6.9, FortiGate-VM 7.6.8 from EVE-NG).
 # If your build produces a different version, either change the value here or
 # retag the image, e.g.:
-#   docker tag vrnetlab/cisco_iol:17.18.02 vrnetlab/cisco_iol:17.16.01a
+#   docker tag vrnetlab/cisco_iol:26.02.02 vrnetlab/cisco_iol:26.02.01
 devices:
   iol:
     clab:
-      image: vrnetlab/cisco_iol:17.16.01a
+      image: vrnetlab/cisco_iol:26.02.01
   ioll2:
     clab:
-      image: vrnetlab/cisco_iol:L2-17.16.01a
+      image: vrnetlab/cisco_iol:L2-26.02.01
   eos:
     clab:
-      image: ceos:4.34.2F
+      image: ceos:4.37.0F
   crpd:
     clab:
-      image: crpd:26.2R1.7
+      image: crpd:23.4R2-S6.9
 
   # Fortinet FortiGate: FortiOS VM inside a vrnetlab container.
   # Requires nested virtualization (/dev/kvm), Ansible, and the
   # fortinet.fortios collection >= 2.3.6. Build: images/build-fortigate.sh
   fortios:
     clab:
-      image: vrnetlab/vr-fortios:7.4.8
+      image: vrnetlab/vr-fortios:7.6.8
     group_vars:
       # FortiGate drops all transit traffic by default. True = netlab adds an
       # allow-all policy so the firewall forwards like a router.
