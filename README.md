@@ -37,7 +37,7 @@ macOS / your desk                      Proxmox node
                                       └──────────────────────────────────────────┘
 ```
 
-netlab is a **Linux-only** tool. You can edit this repo on macOS, but `netlab up` must run on the Ubuntu VM. Use git or VS Code Remote-SSH to keep the two in sync.
+netlab is a **Linux-only** tool. You can edit this repo on macOS, but `netlab up` must run on the Ubuntu VM. `make sync` pushes the repo through git and rsyncs the vendor images (which git never carries) to the VM.
 
 netlab does not replace containerlab — it sits on top of it. netlab compiles the
 YAML topology into a containerlab topology, drives `containerlab deploy`, and
@@ -63,19 +63,19 @@ VM setup details: [docs/proxmox-vm.md](docs/proxmox-vm.md).
 
 ## Quick start
 
-### 1. Get this repo onto the VM
+### 1. Get this repo and the images onto the VM
+
+From your Mac:
 
 ```bash
-# on the Ubuntu VM
-git clone <your-repo-url> ~/netlab
-cd ~/netlab
+cp setup/sync.env.example setup/sync.env   # set NETLAB_VM=user@host
+make sync
 ```
 
-No remote yet? From your Mac:
-
-```bash
-scp -r ~/Documents/network/netlab you@ubuntu-vm:~/netlab
-```
+This pushes the current branch, clones or updates `~/netlab` on the VM, and
+rsyncs the vendor images and `licenses/`. The VM needs read access to the
+GitHub repo (SSH key or deploy key). Details:
+[images/README.md](images/README.md#syncing-to-the-vm).
 
 ### 2. Bootstrap the control node
 
@@ -90,8 +90,14 @@ Set `WITH_ANSIBLE=1 ./setup/bootstrap-ubuntu.sh` if you also want Ansible-based 
 
 ### 3. Import vendor images
 
-Follow [images/README.md](images/README.md). Then edit `defaults.yml` so the image
-tags match `docker images`.
+```bash
+# on the VM
+make install-images      # or, from the Mac: make sync-build
+```
+
+This builds or imports every image in `images/` that Docker doesn't have yet.
+`defaults.yml` already matches the images in this repo; see
+[images/README.md](images/README.md) for where each one comes from.
 
 ### 4. Validate the toolchain (no vendor images needed)
 
@@ -126,8 +132,11 @@ defaults.yml                 project-wide netlab defaults (images, addressing)
 setup/
   bootstrap-ubuntu.sh        install netlab + Docker + containerlab + netmiko
   check-host.sh              verify virtualization, Docker, groups, modules
+  sync-to-vm.sh              (Mac) push repo + rsync vendor images to the VM
+  sync.env.example           copy to sync.env (gitignored) and set NETLAB_VM
 images/
   README.md                  obtain/import Cisco, Arista, Juniper, Fortinet images
+  install-images.sh          (VM) build/import every image Docker doesn't have yet
   build-iol.sh               build Cisco IOL/IOL-L2 vrnetlab images from the CML refplat ISO
   import-ceos.sh             helper for Arista cEOS tar archives
   import-crpd.sh             helper for Juniper cRPD tgz images

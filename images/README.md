@@ -15,27 +15,56 @@ you installed.
 
 ## What's in this folder
 
-The vendor files are gitignored, so git won't copy them to the Ubuntu VM.
-Copy them with `rsync` or `scp`, then build or import them there.
+Vendor files are gitignored, because the EULAs forbid redistribution and some
+files exceed GitHub's size limits. `make sync` copies them to the VM with
+rsync instead (see [Syncing to the VM](#syncing-to-the-vm)).
 
-| File | Device | Build / import | Docker tag |
-| --- | --- | --- | --- |
-| `refplat-20261113-free-iso/refplat-20261113-free.iso` | `iol`, `ioll2` | `./images/build-iol.sh <iso>` | `vrnetlab/cisco_iol:26.02.01`, `vrnetlab/cisco_iol:L2-26.02.01` |
-| `cEOS-lab-4.37.0F.tar.xz` | `eos` | `./images/import-ceos.sh cEOS-lab-4.37.0F.tar.xz ceos:4.37.0F` | `ceos:4.37.0F` |
-| `junos-routing-crpd-docker-amd64-23.4R2-S6.9.tgz` | `crpd` | `./images/import-crpd.sh <tgz>` | `crpd:23.4R2-S6.9` |
-| `fortios.qcow2` (FortiGate-VM64-KVM 7.6.8 build 3744, from EVE-NG) | `fortios` | `./images/build-fortigate.sh fortios.qcow2 7.6.8` | `vrnetlab/vr-fortios:7.6.8` |
+| File | Device | Docker tag |
+| --- | --- | --- |
+| `refplat-20261113-free-iso/refplat-20261113-free.iso` | source of the two IOL archives below | — |
+| `iol-xe-26.02.01.tar.gz` | `iol` | `vrnetlab/cisco_iol:26.02.01` |
+| `ioll2-xe-26.02.01.tar.gz` | `ioll2` | `vrnetlab/cisco_iol:L2-26.02.01` |
+| `cEOS-lab-4.37.0F.tar.xz` | `eos` | `ceos:4.37.0F` |
+| `junos-routing-crpd-docker-amd64-23.4R2-S6.9.tgz` | `crpd` | `crpd:23.4R2-S6.9` |
+| `fortios-v7.6.8.qcow2` (FortiGate-VM64-KVM 7.6.8 build 3744, from EVE-NG) | `fortios` | `vrnetlab/vr-fortios:7.6.8` |
 
-`defaults.yml` already points at these tags.
+`defaults.yml` already points at these tags. `install-images.sh` derives each
+tag from the file name, so keep the vendor names, and name FortiGate disks
+`fortios-v<version>.qcow2`.
 
 The refplat ISO's signature was checked with `openssl dgst -sha512 -verify`
 against the bundled `CML-IMG-REL-CCO_RELEASE.pem`. For a full chain check, run
-the bundled `cisco_x509_verify_release.py3` as its `.README` describes.
+the bundled `cisco_x509_verify_release.py3` as its `.README` describes. The ISO
+itself stays on the Mac; `make sync` extracts the IOL archives from it (about
+185 MB instead of 3 GB).
 
-You don't need to copy the whole 3 GB ISO to the VM. The two IOL archives
-inside it total about 185 MB:
-`virl-base-images/iol-xe-26-02-01/iol-xe-26.02.01.tar.gz` and
-`virl-base-images/ioll2-xe-26-02-01/ioll2-xe-26.02.01.tar.gz`. On macOS, mount
-the ISO with `hdiutil attach -readonly <iso>`.
+## Syncing to the VM
+
+From the Mac:
+
+```bash
+cp setup/sync.env.example setup/sync.env   # once: set NETLAB_VM=user@host
+make sync          # push branch, update the VM's clone, rsync images + licenses/
+make sync-build    # same, then run images/install-images.sh on the VM
+```
+
+`setup/sync-to-vm.sh` does the work:
+
+1. On the first run, extracts `iol-xe-*.tar.gz` / `ioll2-xe-*.tar.gz` from the
+   refplat ISO into `images/` (macOS `hdiutil`).
+2. Runs `git push -u origin <current branch>`. Uncommitted changes don't sync,
+   and the script warns about them.
+3. On the VM: clones the repo into `~/netlab` if it's missing, checks out the
+   same branch and fast-forwards it. The VM needs read access to the GitHub
+   repo (SSH key or deploy key).
+4. rsyncs the vendor images in `images/` and `licenses/` (if present). rsync
+   only sends changed files, so re-runs are quick.
+5. `--build` / `make sync-build`: runs `images/install-images.sh` on the VM,
+   which builds or imports every image Docker doesn't have yet and then runs
+   `check-images.sh`. You can also run it on the VM with `make install-images`.
+
+To build one image by hand, the individual scripts still work:
+`build-iol.sh`, `import-ceos.sh`, `import-crpd.sh`, `build-fortigate.sh`.
 
 ---
 
@@ -258,12 +287,15 @@ Either:
 - **An existing EVE-NG image** (see [Reusing EVE-NG images](#reusing-eve-ng-images)):
   `/opt/unetlab/addons/qemu/fortinet-FGT-v7.4.x*/virtioa.qcow2`.
 
+Save it in `images/` as `fortios-v<version>.qcow2` (e.g. `fortios-v7.6.8.qcow2`)
+so `make sync` and `install-images.sh` pick it up and tag it correctly.
+
 vrnetlab has been tested with FortiOS 6.4.16, 7.0.19, 7.4.12, 7.6.6 and 8.0.0.
 
 ### 2. Build the container
 
 ```bash
-./images/build-fortigate.sh /path/to/fortios.qcow2 7.6.8
+./images/build-fortigate.sh images/fortios-v7.6.8.qcow2 7.6.8
 ```
 
 The script clones `srl-labs/vrnetlab` to `~/vrnetlab` if it's missing. It

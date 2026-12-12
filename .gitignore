@@ -22,6 +22,9 @@ node_files/
 group_vars/
 host_vars/
 
+# Per-user sync settings (setup/sync-to-vm.sh)
+setup/sync.env
+
 # Vendor images and licenses: never commit these
 licenses/
 *.lic
