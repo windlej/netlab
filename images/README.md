@@ -24,7 +24,6 @@ Copy them with `rsync` or `scp`, then build or import them there.
 | `cEOS-lab-4.37.0F.tar.xz` | `eos` | `./images/import-ceos.sh cEOS-lab-4.37.0F.tar.xz ceos:4.37.0F` | `ceos:4.37.0F` |
 | `junos-routing-crpd-docker-amd64-23.4R2-S6.9.tgz` | `crpd` | `./images/import-crpd.sh <tgz>` | `crpd:23.4R2-S6.9` |
 | `fortios.qcow2` (FortiGate-VM64-KVM 7.6.8 build 3744, from EVE-NG) | `fortios` | `./images/build-fortigate.sh fortios.qcow2 7.6.8` | `vrnetlab/vr-fortios:7.6.8` |
-| `vyos-1.3.4-amd64.iso` | — | Not usable as is. netlab runs VyOS from a container image, and its templates need VyOS 1.4+. | — |
 
 `defaults.yml` already points at these tags.
 
