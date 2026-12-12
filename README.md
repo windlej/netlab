@@ -2,13 +2,15 @@
 
 Container-based network labs with [netlab](https://netlab.tools/) + [containerlab](https://containerlab.dev/), running on an Ubuntu VM on Proxmox.
 
-This replaces an EVE-NG workflow for three vendors:
+This replaces an EVE-NG workflow for these vendors:
 
 | Vendor | netlab device | Container image | How you get it |
 | --- | --- | --- | --- |
 | Cisco IOS | `iol` / `ioll2` | `vrnetlab/cisco_iol` | Build from the Cisco CML refplat ISO (light, native container) |
 | Arista EOS | `eos` | `ceos` | Free Arista account, download cEOS |
 | Juniper Junos | `crpd` | `crpd` | Juniper account, download cRPD |
+| Fortinet FortiGate | `fortios` | `vrnetlab/vr-fortios` | FortiGate-VM KVM qcow2 (Fortinet portal or EVE-NG), built with vrnetlab. **VM in a container**: nested virt + Ansible + license |
+| FRR | `frr` | `quay.io/frrouting/frr` | Public, pulled automatically |
 
 **Fallbacks** when you need a real VM inside a container:
 
@@ -16,8 +18,9 @@ This replaces an EVE-NG workflow for three vendors:
 | --- | --- | --- | --- |
 | Cisco IOSv | `iosv` / `iosvl2` | `vrnetlab/cisco_vios` | CCO download + nested virtualization |
 | Juniper vJunos | `vjunos-router` / `vjunos-switch` | `vrnetlab/juniper_vjunos-*` | Juniper download + nested virtualization |
+| Juniper vSRX | `vsrx` | `vrnetlab/juniper_vsrx` | Juniper download + nested virtualization |
 
-`iol`, `eos` (cEOS), and `crpd` are all **native containers** — no nested VM, fast startup, low RAM. That is the sweet spot for this setup. Nested virtualization is only needed if you switch to the VM-in-container fallbacks.
+`iol`, `eos` (cEOS), and `crpd` are all **native containers** — no nested VM, fast startup, low RAM. That is the sweet spot for this setup. Nested virtualization is only needed for FortiGate and the VM-in-container fallbacks.
 
 ---
 
@@ -51,7 +54,8 @@ Already have an Ubuntu containerlab VM? Skip VM creation and run
   - Minimum: 4 vCPU / 16 GB RAM / 100 GB disk
   - Comfortable multi-vendor lab: 8 vCPU / 32 GB RAM / 200 GB disk
 - Outbound internet from the VM (packages, public images).
-- Vendor accounts to download images: Cisco CCO/CML, Arista, Juniper.
+- Vendor accounts to download images: Cisco CCO/CML, Arista, Juniper, Fortinet (FortiCare).
+- Ansible + `fortinet.fortios` collection if you use FortiGate (`WITH_ANSIBLE=1 ./setup/bootstrap-ubuntu.sh`).
 
 VM setup details: [docs/proxmox-vm.md](docs/proxmox-vm.md).
 
@@ -123,9 +127,10 @@ setup/
   bootstrap-ubuntu.sh        install netlab + Docker + containerlab + netmiko
   check-host.sh              verify virtualization, Docker, groups, modules
 images/
-  README.md                  obtain/import Cisco, Arista, Juniper images
+  README.md                  obtain/import Cisco, Arista, Juniper, Fortinet images
   import-ceos.sh             helper for Arista cEOS tar archives
   import-crpd.sh             helper for Juniper cRPD tgz images
+  build-fortigate.sh         build the FortiGate vrnetlab image from a qcow2
   check-images.sh            compare netlab-expected images with docker images
 labs/
   00-smoke-frr/              toolchain test, no licenses or vendor images
@@ -134,6 +139,7 @@ labs/
   03-juniper-crpd/           2x Junos cRPD, OSPF
   04-multivendor-ospf/       Cisco + Arista + Junos triangle, OSPF
   05-multivendor-bgp/        Cisco + Arista + Junos triangle, eBGP
+  06-multivendor-fortigate/  Cisco - FortiGate - Junos chain, OSPF
 docs/
   proxmox-vm.md              VM sizing, nested virtualization, networking
   eve-ng-to-netlab.md        concept mapping and workflow differences
@@ -245,6 +251,8 @@ More detail: [docs/eve-ng-to-netlab.md](docs/eve-ng-to-netlab.md).
 | cEOS container exits immediately | Use cEOS 4.32+ (cgroups v2 support), or switch the VM to cgroups v1 |
 | IOL/Junos unreachable after `netlab up` | `netlab status`, then `docker logs <container>`; check `netlab connect` |
 | cRPD mgd/SSH fails with "could not reserve address space" | `echo "vm.mmap_rnd_bits = 28" \| sudo tee /etc/sysctl.d/99-netlab-crpd.conf && sudo sysctl --system` |
+| FortiGate passes no traffic | `netlab_default_policy: True` (set in `defaults.yml`) |
+| FortiGate config fails at Ansible step | Install `fortinet.fortios` >= 2.3.6; check the license; on 7.0 use HTTP (see `defaults.yml`) |
 | Large/VM image labs time out | Raise `defaults.providers.clab.healthy_timeout` and `netlab_check_retries` |
 | `netlab up` says lab already running elsewhere | `netlab status --all`, then `netlab down -i <instance>` |
 
@@ -258,6 +266,9 @@ More detail: [docs/eve-ng-to-netlab.md](docs/eve-ng-to-netlab.md).
 - **cEOS** requires a free Arista account. Import the tar as a Docker image.
 - **cRPD** runs basic labs without a license; some features need a Juniper
   license file (`clab.license` on the node).
+- **FortiGate** is a VM in a container. FortiOS 7.2+ needs a license (the free
+  eval allows 3 interfaces/policies/routes), and netlab configures it through
+  Ansible. See [images/README.md](images/README.md#fortinet-fortigate--vrnetlab-vm-in-a-container).
 - **Management network** is `192.168.121.0/24` by default. Change it if it
   overlaps anything on your network.
 - netlab writes generated files (`clab.yml`, `netlab.snapshot.*`, `node_files/`,

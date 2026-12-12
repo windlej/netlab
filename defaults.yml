@@ -19,6 +19,7 @@ device: iol
 #   netlab show images -d iol
 #   netlab show images -d eos
 #   netlab show images -d crpd
+#   netlab show images -d fortios
 #
 # The tags below are netlab's defaults at the time this repo was written.
 # If your build produces a different version, either change the value here or
@@ -38,6 +39,20 @@ devices:
     clab:
       image: crpd:26.2R1.7
 
+  # Fortinet FortiGate: FortiOS VM inside a vrnetlab container.
+  # Requires nested virtualization (/dev/kvm), Ansible, and the
+  # fortinet.fortios collection >= 2.3.6. Build: images/build-fortigate.sh
+  fortios:
+    clab:
+      image: vrnetlab/vr-fortios:7.4.8
+    group_vars:
+      # FortiGate drops all transit traffic by default. True = netlab adds an
+      # allow-all policy so the firewall forwards like a router.
+      netlab_default_policy: True
+      # FortiOS 7.0.x only: the 15-day eval license has no HTTPS. Uncomment:
+      # ansible_httpapi_use_ssl: False
+      # ansible_httpapi_port: 80
+
   # Fallback for Cisco IOS without CML access: IOSv VM inside a container.
   # Requires nested virtualization and a vrnetlab-built image.
   # iosv:
@@ -49,6 +64,14 @@ devices:
   # vjunos-router:
   #   clab:
   #     image: vrnetlab/juniper_vjunos-router:26.2R1.7
+  # vjunos-switch:
+  #   clab:
+  #     image: vrnetlab/juniper_vjunos-switch:23.4R2-S2.1
+
+  # Juniper vSRX firewall (VM inside a container, nested virtualization).
+  # vsrx:
+  #   clab:
+  #     image: vrnetlab/juniper_vsrx:21.3R1.9
 
 # --- Addressing -------------------------------------------------------------
 # Keep netlab's loopback pool away from 10.0.0.0/24, which vrnetlab uses

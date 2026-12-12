@@ -13,7 +13,7 @@ not on macOS. This is the layout that works well.
 | RAM | 16 GB min, 32 GB recommended | cEOS 2–4 GB, cRPD ~2 GB, IOL ~1 GB |
 | Disk | 100 GB min, 200 GB comfortable | image layers + lab artifacts |
 | NIC | virtio on `vmbr0` | management access + internet |
-| Nested virt | enabled | only needed for vrnetlab fallbacks |
+| Nested virt | enabled | needed for FortiGate and vrnetlab fallbacks |
 
 ### Set the CPU type to host
 
@@ -61,8 +61,8 @@ nproc && free -h
 ```
 
 Nested virtualization is **not** required for `iol`, `eos` (cEOS), or `crpd` —
-those are native containers. It is required only if you switch to `iosv` or
-`vjunos-*` (VM-in-container images).
+those are native containers. It is required for `fortios` (FortiGate) and if you switch to `iosv`,
+`vjunos-*` or `vsrx` (VM-in-container images).
 
 ## Host tuning for Juniper cRPD
 
@@ -99,6 +99,9 @@ sudo sysctl --system
 | cRPD | ~2 GB | license for advanced features |
 | IOSv (fallback) | ~1 GB | nested VM, legacy SSH |
 | vJunos-router (fallback) | 4–6 GB | nested VM, slow boot |
+| FortiGate (`fortios`) | ~2 GB | nested VM, ~1 vCPU, license required on 7.2+ |
+| vSRX | ~4 GB | nested VM |
+| FRR | <256 MB | native container |
 
 Start with 16 GB and add RAM before adding nodes. Containers start in parallel;
 `defaults.providers.clab.batch_size` can smooth CPU spikes on big topologies.

@@ -18,6 +18,7 @@ netlab down
 | `03-juniper-crpd` | 2x Junos cRPD | OSPF | `crpd` |
 | `04-multivendor-ospf` | Cisco + Arista + Junos | OSPF | all three |
 | `05-multivendor-bgp` | Cisco + Arista + Junos | eBGP | all three |
+| `06-multivendor-fortigate` | Cisco + FortiGate + Junos | OSPF | `cisco_iol`, `vr-fortios`, `crpd` + Ansible, nested virt, FortiGate license |
 
 Every topology loads the shared defaults with:
 
@@ -34,6 +35,7 @@ after importing images.
 2. One vendor at a time: `01`, `02`, `03`.
 3. `04-multivendor-ospf` — cross-vendor OSPF adjacency.
 4. `05-multivendor-bgp` — cross-vendor eBGP.
+5. `06-multivendor-fortigate` — OSPF through a FortiGate (sort out the license first).
 
 ## Where to go next
 

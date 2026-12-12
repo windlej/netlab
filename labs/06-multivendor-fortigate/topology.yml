@@ -1,0 +1,39 @@
+---
+# FortiGate between Cisco IOS and Juniper cRPD, all running OSPF.
+#
+#   cisco (IOL) ---- fgt (FortiGate) ---- juniper (cRPD)
+#
+# Requires: vrnetlab/vr-fortios image (images/build-fortigate.sh), nested
+# virtualization, Ansible + fortinet.fortios collection, and a FortiGate
+# license (FortiOS 7.2+ ships unlicensed). See ../../images/README.md.
+#
+# The FortiOS 7.2+ permanent eval license allows only 3 interfaces, 3 firewall
+# policies and 3 routes, so the FortiGate keeps just two data links here.
+# defaults.yml sets netlab_default_policy: True so traffic passes the firewall.
+defaults.sources.extra: [ ../../defaults.yml ]
+
+provider: clab
+
+module: [ ospf ]
+
+nodes:
+  cisco:
+    device: iol
+  fgt:
+    device: fortios
+    # License file from the Fortinet support portal (keep it out of git):
+    # clab.license: ../../licenses/fgt-vm.lic
+    #
+    # The eval license is tied to the VM serial/UUID. Pin the UUID so the
+    # license survives `netlab down` / `netlab up`. netlab's caveats name the
+    # variable FORTIGATE_UUID; the vrnetlab README names it UUID. Set both.
+    # Generate one with: uuidgen
+    # clab.env:
+    #   FORTIGATE_UUID: 00000000-0000-0000-0000-000000000000
+    #   UUID: 00000000-0000-0000-0000-000000000000
+  juniper:
+    device: crpd
+
+links:
+  - cisco-fgt
+  - fgt-juniper

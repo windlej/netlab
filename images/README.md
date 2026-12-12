@@ -1,6 +1,6 @@
 # Vendor images
 
-netlab does not download Cisco/Arista/Juniper images for you. It references them
+netlab does not download Cisco/Arista/Juniper/Fortinet images for you. It references them
 by **Docker image name + tag**. You obtain each vendor image, import it into
 Docker, then make the tag match `defaults.yml`.
 
@@ -196,6 +196,138 @@ virtualization and 4–6 GB RAM per node.
 
 ---
 
+## Juniper vSRX (optional firewall)
+
+A Junos firewall to compare with the FortiGate. It's a VM inside a container
+(nested virtualization, ~4 GB RAM).
+
+1. Download the vSRX 3.0 KVM `.qcow2` (trial) from Juniper.
+2. Put it in `vrnetlab/juniper/vsrx/` and run `make`. The result is
+   `vrnetlab/juniper_vsrx:<version>`.
+3. Uncomment `vsrx` in `defaults.yml` and set the tag. Use `device: vsrx`.
+
+---
+
+## Fortinet FortiGate — vrnetlab (VM in a container)
+
+**What it is:** the FortiGate-VM (FortiOS) KVM image wrapped in a vrnetlab
+container. Unlike IOL/cEOS/cRPD, it **needs nested virtualization** (`/dev/kvm`).
+About 1 vCPU and 2 GB RAM per node.
+
+netlab device: `fortios`. Expected image: `vrnetlab/vr-fortios:7.4.8`.
+netlab support level: *minimal* (netlab doesn't test FortiOS in CI because of
+the licensing).
+
+### 1. Get the qcow2
+
+Either:
+
+- **Fortinet support portal** (FortiCare account): Support → VM Images →
+  FortiGate → KVM → `FGT_VM64_KVM-v7.4.x.Mxxxx-FORTINET.out.kvm.zip`. Unzip it
+  to get `fortios.qcow2`.
+- **An existing EVE-NG image** (see [Reusing EVE-NG images](#reusing-eve-ng-images)):
+  `/opt/unetlab/addons/qemu/fortinet-FGT-v7.4.x*/virtioa.qcow2`.
+
+vrnetlab has been tested with FortiOS 6.4.16, 7.0.19, 7.4.12, 7.6.6 and 8.0.0.
+
+### 2. Build the container
+
+```bash
+./images/build-fortigate.sh /path/to/fortios.qcow2 7.4.8
+```
+
+The script clones `srl-labs/vrnetlab` to `~/vrnetlab` if it's missing. It
+copies the image in as `fortinet/fortigate/fortios-v7.4.8.qcow2`, builds it, and
+tags it `vrnetlab/vr-fortios:7.4.8`.
+
+Manual equivalent:
+
+```bash
+cd ~/vrnetlab/fortinet/fortigate
+cp /path/to/fortios.qcow2 fortios-v7.4.8.qcow2
+make docker-build-fortigate REGISTRY=vrnetlab/
+```
+
+Without `REGISTRY=vrnetlab/` the build tags `vr-fortios:7.4.8`, which doesn't
+match netlab's default. Retag it or change `defaults.yml`.
+
+If your version isn't 7.4.8, set `devices.fortios.clab.image` in `defaults.yml`.
+
+### 3. Install Ansible + the FortiOS collection
+
+netlab pushes FortiGate config through Ansible, unlike the netmiko-based
+devices above:
+
+```bash
+WITH_ANSIBLE=1 ./setup/bootstrap-ubuntu.sh
+# or, if Ansible is already installed:
+ansible-galaxy collection install 'fortinet.fortios:>=2.3.6'
+```
+
+`./setup/check-host.sh` reports whether both are present.
+
+### 4. Licensing (read this first)
+
+| FortiOS | Without a license file |
+| --- | --- |
+| 7.0.x | 15-day evaluation, limited features, one VDOM, **no HTTPS**. Uncomment the HTTP settings under `fortios.group_vars` in `defaults.yml`. |
+| 7.2+ (7.4, 7.6) | **Unlicensed.** Register one VM per FortiCare account for a permanent evaluation license: max **3 interfaces, 3 firewall policies, 3 routes**. |
+
+- The license is tied to the VM serial number and UUID. Pin the UUID on the
+  node so a rebuilt container still matches. netlab's docs call the variable
+  `FORTIGATE_UUID` and vrnetlab's README calls it `UUID`, so set both (see
+  `labs/06-multivendor-fortigate/topology.yml`).
+- License file: `clab.license: <path>` on the node. vrnetlab loads it as
+  `/tftpboot/appliance.lic` on boot. Keep `.lic` files in `licenses/`, which is
+  gitignored.
+- Default credentials after bootstrap: `admin` / `admin`.
+
+### Caveats
+
+- A FortiGate **forwards nothing by default**. `defaults.yml` sets
+  `netlab_default_policy: True` so netlab adds an allow policy.
+- MTU defaults to 1500 on 7.4/7.6.
+- Extra loopbacks may fail (the template doesn't set the interface type).
+- BGP graceful restart: only enable/disable, timers 1–3600.
+- Plan for **one FortiGate per lab** with the 7.2+ eval license.
+
+---
+
+## Reusing EVE-NG images
+
+You can reuse most EVE-NG images, because EVE keeps clean base images on disk.
+A running node writes to an overlay under `/opt/unetlab/tmp/`, so the base image
+stays untouched. The exception is any image you "committed" a node back into.
+
+List what EVE has:
+
+```bash
+ssh root@<eve-ng> 'ls /opt/unetlab/addons/qemu/ /opt/unetlab/addons/iol/bin/'
+```
+
+Copy an image to the netlab VM, e.g. FortiGate:
+
+```bash
+scp root@<eve-ng>:/opt/unetlab/addons/qemu/fortinet-FGT-v7.4.8/virtioa.qcow2 \
+    ~/images/fortios-v7.4.8.qcow2
+./images/build-fortigate.sh ~/images/fortios-v7.4.8.qcow2 7.4.8
+```
+
+| EVE-NG folder | Use for | Notes |
+| --- | --- | --- |
+| `qemu/fortinet-FGT-v*` → `virtioa.qcow2` | `fortios` | Use the version in the folder name. |
+| `iol/bin/x86_64_crb_linux-adventerprisek9-ms*` | `iol` | Loose-binary path above; rename to `cisco_iol-<ver>.bin`. |
+| `iol/bin/i86bi_linux-*` | — | Old 32-bit IOL. vrnetlab doesn't document support for it; don't count on it. |
+| `qemu/vios-*` / `qemu/viosl2-*` → `virtioa.qcow2` | `iosv` / `iosvl2` | Build with `vrnetlab/cisco/vios`. |
+| `qemu/vsrxng-*` → `virtioa.qcow2` | `vsrx` | Build with `vrnetlab/juniper/vsrx`. |
+| `qemu/vjunosrouter-*` / `qemu/vjunosswitch-*` | `vjunos-*` | Build with `vrnetlab/juniper/vjunosrouter` / `vjunosswitch`. |
+| `qemu/veos-*` | — | vEOS VM. Use cEOS instead, which is a native container. |
+
+For any vrnetlab build, check that directory's README for the expected input
+filename. vrnetlab derives the image tag from it.
+
+---
+
 ## After importing
 
 ```bash
@@ -205,6 +337,7 @@ cd ../01-cisco-iol && netlab up        # Cisco
 cd ../02-arista-eos && netlab up       # Arista
 cd ../03-juniper-crpd && netlab up     # Juniper
 cd ../04-multivendor-ospf && netlab up # all three
+cd ../06-multivendor-fortigate && netlab up # Cisco + FortiGate + Juniper
 ```
 
 If an image is missing, netlab fails at `netlab up` with a Docker "image not

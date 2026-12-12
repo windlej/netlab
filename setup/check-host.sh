@@ -51,7 +51,7 @@ if [[ -e /dev/kvm ]]; then
     warning "/dev/kvm present but not accessible to $USER (add user to kvm group)"
   fi
 else
-  warning "/dev/kvm missing (fine for IOL/cEOS/cRPD; required for IOSv/vJunos vrnetlab images)"
+  warning "/dev/kvm missing (fine for IOL/cEOS/cRPD; required for FortiGate/IOSv/vJunos vrnetlab images)"
 fi
 
 if grep -Eq '(vmx|svm)' /proc/cpuinfo 2>/dev/null; then
@@ -100,6 +100,18 @@ if command -v containerlab >/dev/null 2>&1; then
   ok "containerlab installed"
 else
   bad "containerlab not installed"
+fi
+
+# --- Ansible (required for FortiGate / fortios) -----------------------------
+if command -v ansible-galaxy >/dev/null 2>&1; then
+  ok "Ansible installed"
+  if ansible-galaxy collection list fortinet.fortios 2>/dev/null | grep -q '^fortinet\.fortios'; then
+    ok "Ansible collection fortinet.fortios installed"
+  else
+    warning "fortinet.fortios collection missing (FortiGate only): ansible-galaxy collection install 'fortinet.fortios:>=2.3.6'"
+  fi
+else
+  warning "Ansible not installed (needed for FortiGate only): WITH_ANSIBLE=1 ./setup/bootstrap-ubuntu.sh"
 fi
 
 # --- Group membership -------------------------------------------------------

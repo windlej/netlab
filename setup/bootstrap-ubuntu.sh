@@ -5,6 +5,7 @@
 #
 #   ./setup/bootstrap-ubuntu.sh
 #   WITH_ANSIBLE=1 ./setup/bootstrap-ubuntu.sh   # also install Ansible
+#                                                # (required for FortiGate)
 #
 set -euo pipefail
 
@@ -54,6 +55,15 @@ log "Installing netmiko (Cisco IOS / Arista EOS config + readiness checks)"
 if [[ "${WITH_ANSIBLE:-0}" == "1" ]]; then
   log "Installing Ansible and networking libraries"
   "$VENV/bin/netlab" install -y ansible
+
+  # netlab configures FortiGate through this collection (needs >= 2.3.6).
+  log "Installing Ansible collection fortinet.fortios (FortiGate support)"
+  galaxy="$(PATH="$VENV/bin:$PATH" command -v ansible-galaxy || true)"
+  if [[ -n "$galaxy" ]]; then
+    "$galaxy" collection install --upgrade 'fortinet.fortios:>=2.3.6'
+  else
+    warn "ansible-galaxy not found; install fortinet.fortios manually"
+  fi
 fi
 
 log "Ensuring '$USER' is in the docker and clab_admins groups"

@@ -19,7 +19,7 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 echo "== netlab expects =="
-for d in iol ioll2 eos crpd; do
+for d in iol ioll2 eos crpd fortios frr; do
   printf '\n[%s]\n' "$d"
   if ! netlab show images -d "$d" 2>/dev/null; then
     echo "  (could not query image for device '$d')"
@@ -30,7 +30,7 @@ echo
 echo "== docker has =="
 "${docker_cmd[@]}" images \
   --format 'table {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}' 2>/dev/null \
-  | grep -Ei 'REPOSITORY|ceos|crpd|cisco_iol|cisco_vios|vjunos' \
+  | grep -Ei 'REPOSITORY|ceos|crpd|cisco_iol|cisco_vios|vjunos|vsrx|fortios|frr' \
   || echo "  no matching vendor images found"
 
 cat <<'EOF'
@@ -40,4 +40,5 @@ If netlab's expected tag differs from what you imported, either:
   - retag the image to match netlab, e.g.
       docker tag vrnetlab/cisco_iol:17.18.02 vrnetlab/cisco_iol:17.16.01a
       docker tag ceos:4.31.2F ceos:4.34.2F
+      docker tag vr-fortios:7.4.8 vrnetlab/vr-fortios:7.4.8
 EOF

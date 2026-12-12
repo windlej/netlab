@@ -22,6 +22,15 @@ node_files/
 group_vars/
 host_vars/
 
+# Vendor images and licenses: never commit these
+licenses/
+*.lic
+*.qcow2
+*.tar.xz
+*.tgz
+iol-*.tar.gz
+ioll2-*.tar.gz
+
 # Python
 __pycache__/
 *.pyc
