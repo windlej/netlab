@@ -26,10 +26,11 @@ host_vars/
 licenses/
 *.lic
 *.qcow2
+*.tar
 *.tar.xz
+*.gz
 *.tgz
-iol-*.tar.gz
-ioll2-*.tar.gz
+*.iso
 
 # Python
 __pycache__/
