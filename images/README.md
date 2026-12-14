@@ -104,6 +104,13 @@ the catch — you need CML access. If you do not have it, use IOSv below.
    docker images | grep cisco_iol
    ```
 
+   **IOS XE 26.x archives need `build-iol.sh`.** In refplat 20261113 the
+   `binary.iol` entry is a symlink to `x86_64_crb_linux[-l2]-adventerprisek9-ms`,
+   and vrnetlab's extractor only matches regular `*.iol` files. It fails with
+   `no IOL binary (*.iol) found in any layer`. `build-iol.sh` pulls the real
+   binary out of the layer and stages it as `cisco_iol-<ver>.bin`, so the manual
+   `make docker-image` recipe above only works for older archives.
+
    Older refplat (loose binary): rename the files the way the build expects.
    `build-iol.sh` doesn't handle this case.
 

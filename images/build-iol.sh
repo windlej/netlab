@@ -12,6 +12,12 @@
 # Result: vrnetlab/cisco_iol:<ver> and vrnetlab/cisco_iol:L2-<ver>.
 # vrnetlab derives <ver> from the archive name (iol-xe-26.02.01 -> 26.02.01).
 #
+# CML 2.10+ ships IOL as an OCI image archive. In newer archives (IOS XE 26.x)
+# the .iol entry is a *symlink* to a file named
+# x86_64_crb_linux[-l2]-adventerprisek9-ms, which vrnetlab's own extractor
+# (it only matches regular *.iol files) cannot find. This script pulls the real
+# binary out of the layer and hands vrnetlab the loose-binary path instead.
+#
 # vrnetlab is cloned to $VRNETLAB_DIR (default ~/vrnetlab) if missing.
 #
 set -euo pipefail
@@ -74,28 +80,101 @@ fi
 
 build_dir="$VRNETLAB_DIR/cisco/iol"
 
+# --- Extract the IOL binary from a CML OCI image archive ---------------------
+# Returns the tar member name of the real binary, preferring a regular *.iol
+# and falling back to the adventerprisek9 ELF (the symlink target in 26.x).
+pick_iol_member() {
+  awk '$1 ~ /^-/ && ($NF ~ /\.iol$/ || $NF ~ /crb_linux.*-ms$/) { print $NF }' | tail -1
+}
+
+layer_is_gzip() {
+  [[ "$(od -An -tx1 -N2 "$1" | tr -d ' \n')" == "1f8b" ]]
+}
+
+stage_oci_binary() { # <archive> <destination .bin> <scratch dir>
+  local archive="$1" dest="$2" tmp="$3" blob layer member
+
+  for blob in $(tar -xzOf "$archive" manifest.json 2>/dev/null |
+                grep -o 'blobs/sha256/[0-9a-f]\{64\}'); do
+    layer="$tmp/layer"
+    tar -xzOf "$archive" "$blob" > "$layer" 2>/dev/null || continue
+    [[ -s "$layer" ]] || continue
+
+    if layer_is_gzip "$layer"; then
+      member="$(gzip -dc "$layer" | tar -tvf - 2>/dev/null | pick_iol_member)"
+    else
+      member="$(tar -tvf "$layer" 2>/dev/null | pick_iol_member)"
+    fi
+    [[ -n "$member" ]] || continue
+
+    echo "    found $member in $blob"
+    if layer_is_gzip "$layer"; then
+      gzip -dc "$layer" | tar -xOf - "$member" > "$dest"
+    else
+      tar -xOf "$layer" "$member" > "$dest"
+    fi
+    [[ -s "$dest" ]] && return 0
+  done
+  return 1
+}
+
+# Archive name -> loose-binary name that vrnetlab can version-parse:
+#   iol-xe-26.02.01.tar.gz    -> cisco_iol-26.02.01.bin
+#   ioll2-xe-26.02.01.tar.gz  -> cisco_iol-L2-26.02.01.bin
+staged_name() { # <basename>
+  local base="$1" ver
+  case "$base" in
+    ioll2-xe-*.tar.gz)
+      ver="$(echo "${base#ioll2-xe-}" | sed -e 's/\.tar\.gz$//' -e 's/-/./g')"
+      echo "cisco_iol-L2-${ver}.bin"
+      ;;
+    iol-xe-*.tar.gz)
+      ver="$(echo "${base#iol-xe-}" | sed -e 's/\.tar\.gz$//' -e 's/-/./g')"
+      echo "cisco_iol-${ver}.bin"
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+staged=()
+for a in "${archives[@]}"; do
+  base="$(basename "$a")"
+  case "$base" in
+    *.tar.gz)
+      if tar -tzf "$a" 2>/dev/null | grep -qx 'manifest.json'; then
+        name="$(staged_name "$base")"
+        echo "Extracting IOL binary from $base -> $build_dir/$name"
+        tmp="$(mktemp -d)"
+        if ! stage_oci_binary "$a" "$build_dir/$name" "$tmp"; then
+          rm -rf "$tmp"
+          echo "ERROR: no IOL binary (*.iol) found in any layer of $base" >&2
+          exit 1
+        fi
+        rm -rf "$tmp"
+        staged+=("$name")
+      else
+        cp "$a" "$build_dir/"
+        staged+=("$base")
+      fi
+      ;;
+  esac
+done
+
 # vrnetlab builds every *.bin / *.tar.gz in the directory; keep only ours.
-wanted=()
-for a in "${archives[@]}"; do wanted+=("$(basename "$a")"); done
 shopt -s nullglob
 for f in "$build_dir"/*.bin "$build_dir"/*.tar.gz; do
   name="$(basename "$f")"
-  if [[ ! " ${wanted[*]} " =~ " ${name} " ]]; then
+  if [[ ! " ${staged[*]} " =~ " ${name} " ]]; then
     echo "ERROR: $f is also in the build directory. Move it out and retry." >&2
     exit 1
   fi
 done
 shopt -u nullglob
 
-for a in "${archives[@]}"; do
-  echo "Copying $(basename "$a") -> $build_dir/"
-  cp "$a" "$build_dir/"
-done
-
 echo "Building IOL images"
 "${sudo_cmd[@]}" make -C "$build_dir" docker-image
 
-for a in "${archives[@]}"; do rm -f "$build_dir/$(basename "$a")"; done
+for name in "${staged[@]}"; do rm -f "$build_dir/$name"; done
 
 echo
 "${docker_cmd[@]}" image ls vrnetlab/cisco_iol
